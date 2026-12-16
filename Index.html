@@ -1,0 +1,770 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>My Daily Mission</title>
+
+<style>
+*{box-sizing:border-box}
+
+body{
+ margin:0;
+ padding:18px 12px 35px;
+ background:#101827;
+ color:white;
+ font-family:Arial,sans-serif;
+}
+
+.container{max-width:650px;margin:auto}
+
+h1{text-align:center;color:#a7f3d0}
+.subtitle{text-align:center;color:#aab6c8}
+
+.card{
+ background:#1d293b;
+ padding:17px;
+ border-radius:16px;
+ margin-bottom:16px;
+ border:1px solid #334155;
+}
+
+h2{font-size:19px;color:#a7f3d0;margin-top:0}
+
+.stats{
+ display:grid;
+ grid-template-columns:1fr 1fr;
+ gap:10px;
+}
+
+.stat{
+ background:#29384d;
+ padding:13px;
+ border-radius:12px;
+ text-align:center;
+}
+
+.stat strong{
+ display:block;
+ font-size:23px;
+ color:#a7f3d0;
+ margin-bottom:5px;
+}
+
+.stat span{font-size:12px;color:#cbd5e1}
+
+.reward{color:#fcd34d;line-height:1.6}
+
+.task{
+ display:flex;
+ align-items:center;
+ gap:12px;
+ background:#29384d;
+ padding:13px;
+ border-radius:10px;
+ margin:9px 0;
+}
+
+.task input{
+ width:22px;
+ height:22px;
+ accent-color:#34d399;
+}
+
+.task.done span{
+ text-decoration:line-through;
+ color:#86efac;
+}
+
+.progress-bg{
+ background:#334155;
+ height:12px;
+ border-radius:20px;
+ overflow:hidden;
+ margin-top:12px;
+}
+
+.progress-fill{
+ height:100%;
+ width:0%;
+ background:#34d399;
+ transition:width .3s;
+}
+
+#progressText{color:#cbd5e1;font-size:13px}
+
+#gameArea{display:none}
+
+#wordList{
+ display:flex;
+ flex-wrap:wrap;
+ gap:8px;
+ margin:15px 0;
+}
+
+.wordTag{
+ background:#334155;
+ padding:9px 11px;
+ border-radius:8px;
+ font-size:13px;
+ color:white;
+}
+
+.wordTag.found{
+ background:#176b4b;
+ color:#a7f3d0;
+ text-decoration:line-through;
+}
+
+#grid{
+ display:grid;
+ grid-template-columns:repeat(16,minmax(0,1fr));
+ gap:2px;
+ width:100%;
+ background:#334155;
+ padding:4px;
+ border-radius:9px;
+ margin-top:15px;
+}
+
+.letter{
+ aspect-ratio:1;
+ min-width:0;
+ padding:0;
+ border:0;
+ border-radius:3px;
+ background:#29384d;
+ color:white;
+ font-size:clamp(9px,3.2vw,17px);
+ font-weight:bold;
+ cursor:pointer;
+ touch-action:manipulation;
+}
+
+.letter.selected{
+ background:#d49b36;
+ color:#171717;
+}
+
+.letter.found{
+ background:#16845a;
+ color:white;
+}
+
+#gameMessage{
+ color:#a7f3d0;
+ min-height:38px;
+ line-height:1.5;
+ font-size:14px;
+}
+
+.action{
+ background:#34d399;
+ color:#10251f;
+ border:0;
+ padding:12px 18px;
+ border-radius:9px;
+ font-weight:bold;
+}
+
+footer{
+ text-align:center;
+ color:#94a3b8;
+ font-size:12px;
+ margin-top:20px;
+}
+</style>
+</head>
+
+<body>
+
+<div class="container">
+
+<h1>🌿 My Daily Mission</h1>
+<p class="subtitle">Small steps. Big progress.</p>
+
+<div class="card">
+<h2>🏆 Your Progress</h2>
+
+<div class="stats">
+ <div class="stat">
+  <strong id="xp">0</strong>
+  <span>Total XP</span>
+ </div>
+
+ <div class="stat">
+  <strong id="streak">0 🔥</strong>
+  <span>Daily Streak</span>
+ </div>
+</div>
+
+<p class="reward" id="badge"></p>
+<p class="reward" id="weekly"></p>
+</div>
+
+<div class="card">
+<h2>📋 Today's Tasks</h2>
+
+<div id="tasks"></div>
+
+<div class="progress-bg">
+ <div class="progress-fill" id="progress"></div>
+</div>
+
+<p id="progressText">0 / 5 completed</p>
+</div>
+
+<div class="card" id="unlockCard">
+<h2>🔒 Daily Challenge</h2>
+<p>Complete all 5 tasks to unlock Word Search!</p>
+</div>
+
+<div class="card" id="gameArea">
+
+<h2>🔎 WORD SEARCH</h2>
+
+<p style="color:#cbd5e1;font-size:13px;line-height:1.6">
+Find all 8 hidden words. Tap the first letter and then the last letter of each word. Words can be horizontal, vertical or diagonal.
+</p>
+
+<div id="wordList"></div>
+
+<p id="wordCount">0 / 8 words found</p>
+
+<div id="grid"></div>
+
+<p id="gameMessage">Find your first hidden word! 💚</p>
+
+<button class="action" onclick="clearSelection()">
+Clear Selection
+</button>
+
+</div>
+
+<footer>Made for your daily growth 💚</footer>
+
+</div>
+
+<script>
+
+// DATE
+
+function getToday(){
+ const d=new Date();
+ return d.getFullYear()+"-"+
+ String(d.getMonth()+1).padStart(2,"0")+"-"+
+ String(d.getDate()).padStart(2,"0");
+}
+
+function getYesterday(){
+ const d=new Date();
+ d.setDate(d.getDate()-1);
+ return d.getFullYear()+"-"+
+ String(d.getMonth()+1).padStart(2,"0")+"-"+
+ String(d.getDate()).padStart(2,"0");
+}
+
+const today=getToday();
+
+const oldDate=localStorage.getItem("missionDate");
+
+if(oldDate!==today){
+ localStorage.setItem("missionDate",today);
+ localStorage.setItem("completedTasks","[]");
+ localStorage.removeItem("dailyWordPuzzle");
+ localStorage.removeItem("foundWords");
+}
+
+// TASKS
+
+const taskNames=[
+ "10 minutes reel edit",
+ "Khana-e-Kaaba painting",
+ "Classes",
+ "Laptop work",
+ "Reading 10 minutes"
+];
+
+let completed=JSON.parse(
+ localStorage.getItem("completedTasks")||"[]"
+);
+
+let xp=Number(localStorage.getItem("missionXP")||0);
+
+let streak=Number(localStorage.getItem("missionStreak")||0);
+
+let lastTaskDay=localStorage.getItem("lastTaskDay")||"";
+
+let rewardedPuzzleDate=
+ localStorage.getItem("rewardedPuzzleDate")||"";
+
+// WORD LIST
+
+const WORDS=[
+ "FOCUS",
+ "CREATE",
+ "PRAYER",
+ "LEARN",
+ "GROWTH",
+ "PATIENCE",
+ "SUCCESS",
+ "DISCIPLINE"
+];
+
+const SIZE=16;
+
+const LETTERS="ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+
+const DIRECTIONS=[
+ [0,1],
+ [1,0],
+ [1,1],
+ [1,-1],
+ [0,-1],
+ [-1,0],
+ [-1,-1],
+ [-1,1]
+];
+
+let puzzle;
+let foundWords=JSON.parse(
+ localStorage.getItem("foundWords")||"[]"
+);
+
+let selected=[];
+let foundCells=[];
+
+// GENERATE PUZZLE
+
+function generatePuzzle(){
+
+ const grid=Array.from(
+  {length:SIZE},
+  ()=>Array(SIZE).fill("")
+ );
+
+ for(const word of WORDS){
+
+  let placed=false;
+
+  for(let attempt=0;attempt<2000 && !placed;attempt++){
+
+   const dir=DIRECTIONS[
+    Math.floor(Math.random()*DIRECTIONS.length)
+   ];
+
+   const r=Math.floor(Math.random()*SIZE);
+   const c=Math.floor(Math.random()*SIZE);
+
+   const endR=r+(word.length-1)*dir[0];
+   const endC=c+(word.length-1)*dir[1];
+
+   if(
+    endR<0 || endR>=SIZE ||
+    endC<0 || endC>=SIZE
+   )continue;
+
+   let valid=true;
+
+   for(let i=0;i<word.length;i++){
+
+    const rr=r+i*dir[0];
+    const cc=c+i*dir[1];
+
+    const current=grid[rr][cc];
+
+    if(current!=="" && current!==word[i]){
+     valid=false;
+     break;
+    }
+   }
+
+   if(!valid)continue;
+
+   for(let i=0;i<word.length;i++){
+    grid[r+i*dir[0]][c+i*dir[1]]=word[i];
+   }
+
+   placed=true;
+  }
+
+  if(!placed){
+   return generatePuzzle();
+  }
+ }
+
+ // Fill empty cells
+
+ for(let r=0;r<SIZE;r++){
+  for(let c=0;c<SIZE;c++){
+
+   if(grid[r][c]===""){
+    grid[r][c]=LETTERS[
+     Math.floor(Math.random()*LETTERS.length)
+    ];
+   }
+
+  }
+ }
+
+ return grid;
+}
+
+// LOAD OR CREATE DAILY PUZZLE
+
+function loadPuzzle(){
+
+ const saved=localStorage.getItem("dailyWordPuzzle");
+
+ if(saved){
+  try{
+   const data=JSON.parse(saved);
+
+   if(
+    data.length===16 &&
+    data.every(row=>Array.isArray(row)&&row.length===16)
+   ){
+    return data;
+   }
+  }catch(e){}
+ }
+
+ const fresh=generatePuzzle();
+
+ localStorage.setItem(
+  "dailyWordPuzzle",
+  JSON.stringify(fresh)
+ );
+
+ return fresh;
+}
+
+puzzle=loadPuzzle();
+
+// STREAK
+
+function updateStreak(){
+
+ if(completed.length!==5)return;
+ if(lastTaskDay===today)return;
+
+ if(lastTaskDay===getYesterday()){
+  streak++;
+ }else{
+  streak=1;
+ }
+
+ lastTaskDay=today;
+
+ localStorage.setItem("missionStreak",streak);
+ localStorage.setItem("lastTaskDay",today);
+}
+
+// DASHBOARD
+
+function updateDashboard(){
+
+ const count=completed.length;
+
+ document.getElementById("progress").style.width=
+ (count*20)+"%";
+
+ document.getElementById("progressText").textContent=
+ count+" / 5 completed";
+
+ document.getElementById("xp").textContent=xp;
+
+ document.getElementById("streak").textContent=
+ streak+" 🔥";
+
+ document.getElementById("badge").textContent=
+ xp>=100
+ ? "🏅 Mission Master Badge Unlocked!"
+ : "🏅 First Badge: "+xp+"/100 XP";
+
+ document.getElementById("weekly").textContent=
+ streak>=7
+ ? "🎁 7-Day Reward Unlocked!"
+ : "🎁 7-Day Reward: "+streak+"/7";
+
+ document.getElementById("gameArea").style.display=
+ count===5?"block":"none";
+
+ document.getElementById("unlockCard").style.display=
+ count===5?"none":"block";
+}
+
+// TASK RENDER
+
+function renderTasks(){
+
+ const box=document.getElementById("tasks");
+ box.innerHTML="";
+
+ taskNames.forEach((name,index)=>{
+
+  const label=document.createElement("label");
+
+  label.className="task"+
+   (completed.includes(index)?" done":"");
+
+  const checkbox=document.createElement("input");
+
+  checkbox.type="checkbox";
+  checkbox.checked=completed.includes(index);
+
+  checkbox.onchange=()=>{
+
+   if(checkbox.checked){
+    if(!completed.includes(index)){
+     completed.push(index);
+    }
+   }else{
+    completed=completed.filter(x=>x!==index);
+   }
+
+   localStorage.setItem(
+    "completedTasks",JSON.stringify(completed)
+   );
+
+   updateStreak();
+   renderTasks();
+  };
+
+  const span=document.createElement("span");
+  span.textContent=name;
+
+  label.append(checkbox,span);
+  box.appendChild(label);
+ });
+
+ updateDashboard();
+}
+
+// FIND WORD BETWEEN TWO CELLS
+
+function getWordPath(first,last){
+
+ const dr=last.r-first.r;
+ const dc=last.c-first.c;
+
+ if(dr===0 && dc===0)return null;
+
+ // Only straight lines allowed
+
+ if(dr!==0 && dc!==0 && Math.abs(dr)!==Math.abs(dc)){
+  return null;
+ }
+
+ const steps=Math.max(Math.abs(dr),Math.abs(dc));
+
+ const stepR=Math.sign(dr);
+ const stepC=Math.sign(dc);
+
+ const path=[];
+
+ for(let i=0;i<=steps;i++){
+
+  const r=first.r+i*stepR;
+  const c=first.c+i*stepC;
+
+  if(r<0 || r>=SIZE || c<0 || c>=SIZE){
+   return null;
+  }
+
+  path.push({r,c});
+ }
+
+ return path;
+}
+
+// CHECK WORD
+
+function checkSelection(){
+
+ if(selected.length!==2)return;
+
+ const path=getWordPath(selected[0],selected[1]);
+
+ if(!path){
+  document.getElementById("gameMessage").textContent=
+   "❌ Select a straight horizontal, vertical or diagonal line.";
+  clearSelection(false);
+  return;
+ }
+
+ const word=path.map(p=>puzzle[p.r][p.c]).join("");
+
+ const reverse=word.split("").reverse().join("");
+
+ const matched=WORDS.find(w=>
+  (w===word || w===reverse) && !foundWords.includes(w)
+ );
+
+ if(!matched){
+
+  document.getElementById("gameMessage").textContent=
+   "❌ Not a hidden word. Try again!";
+
+  clearSelection(false);
+  return;
+ }
+
+ foundWords.push(matched);
+
+ path.forEach(p=>{
+  foundCells.push(p.r+","+p.c);
+ });
+
+ localStorage.setItem(
+  "foundWords",JSON.stringify(foundWords)
+ );
+
+ document.getElementById("gameMessage").textContent=
+  "✅ Great! You found "+matched+"!";
+
+ selected=[];
+ renderGame();
+
+ if(foundWords.length===WORDS.length){
+  finishPuzzle();
+ }
+}
+
+// SELECT LETTER
+
+function selectLetter(r,c){
+
+ if(foundWords.length===WORDS.length)return;
+
+ const alreadyFound=foundCells.includes(r+","+c);
+
+ if(alreadyFound)return;
+
+ if(selected.length===0){
+
+  selected=[{r,c}];
+  document.getElementById("gameMessage").textContent=
+   "Now tap the last letter of the word.";
+
+  renderGame();
+  return;
+ }
+
+ if(selected.length===1){
+
+  if(selected[0].r===r && selected[0].c===c){
+   selected=[];
+   renderGame();
+   return;
+  }
+
+  selected.push({r,c});
+  checkSelection();
+ }
+}
+
+// RENDER GRID
+
+function renderGame(){
+
+ const grid=document.getElementById("grid");
+ grid.innerHTML="";
+
+ for(let r=0;r<SIZE;r++){
+  for(let c=0;c<SIZE;c++){
+
+   const cell=document.createElement("button");
+   cell.type="button";
+   cell.className="letter";
+
+   cell.textContent=puzzle[r][c];
+
+   if(foundCells.includes(r+","+c)){
+    cell.classList.add("found");
+   }
+
+   if(selected.some(p=>p.r===r && p.c===c)){
+    cell.classList.add("selected");
+   }
+
+   cell.onclick=()=>selectLetter(r,c);
+
+   grid.appendChild(cell);
+  }
+ }
+
+ renderWordList();
+
+ document.getElementById("wordCount").textContent=
+ foundWords.length+" / "+WORDS.length+" words found";
+}
+
+// WORD LIST
+
+function renderWordList(){
+
+ const box=document.getElementById("wordList");
+ box.innerHTML="";
+
+ WORDS.forEach(word=>{
+
+  const tag=document.createElement("span");
+  tag.className="wordTag"+
+   (foundWords.includes(word)?" found":"");
+
+  tag.textContent=foundWords.includes(word)
+   ? "✓ "+word
+   : "🔍 "+word;
+
+  box.appendChild(tag);
+ });
+}
+
+// CLEAR SELECTION
+
+function clearSelection(showMessage=true){
+
+ selected=[];
+
+ if(showMessage){
+  document.getElementById("gameMessage").textContent=
+   "Selection cleared. Try again!";
+ }
+
+ renderGame();
+}
+
+// REWARD
+
+function finishPuzzle(){
+
+ document.getElementById("gameMessage").textContent=
+  "🏆 AMAZING! All 8 words found! +50 XP!";
+
+ if(rewardedPuzzleDate!==today){
+
+  xp+=50;
+
+  rewardedPuzzleDate=today;
+
+  localStorage.setItem("missionXP",xp);
+
+  localStorage.setItem(
+   "rewardedPuzzleDate",today
+  );
+ }
+
+ updateDashboard();
+}
+
+// START
+
+renderTasks();
+renderGame();
+updateDashboard();
+
+</script>
+</body>
+</html>
